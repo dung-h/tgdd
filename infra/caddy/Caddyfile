@@ -1,0 +1,14 @@
+# Set DOMAIN in infra/compose/prod.yml or on the VPS environment.
+# Example: DOMAIN=shopdemo.example.com
+{$DOMAIN:localhost} {
+  encode zstd gzip
+
+  # API (no path stripping because Nest uses /api prefix).
+  reverse_proxy /api/* api:4000
+
+  # Admin app lives at /admin/* (Next.js is built with basePath=/admin in prod).
+  reverse_proxy /admin* web-admin:3001
+
+  # Customer app at /
+  reverse_proxy web-customer:3000
+}

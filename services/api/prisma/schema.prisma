@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum ProductStatus {
+  ACTIVE
+  DRAFT
+  ARCHIVED
+}
+
+model User {
+  id               String   @id @default(uuid())
+  email            String   @unique
+  passwordHash     String
+  role             Role     @default(CUSTOMER)
+  refreshTokenHash String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  idempotencyKeys IdempotencyKey[]
+  orders          Order[]
+  auditLogs       AuditLog[]
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  deleted   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+}
+
+model Brand {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  deleted   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id          String        @id @default(uuid())
+  name        String
+  slug        String        @unique
+  description String        @default("")
+  status      ProductStatus @default(ACTIVE)
+  deleted     Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  brandId String
+  brand   Brand @relation(fields: [brandId], references: [id])
+
+  variants ProductVariant[]
+  images   ProductImage[]
+}
+
+model ProductVariant {
+  id        String   @id @default(uuid())
+  sku       String   @unique
+  attributes Json    @default("{}")
+  price      Int
+  promoPrice Int?
+  currency   String  @default("VND")
+  stockQty   Int     @default(0)
+  deleted    Boolean @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  orderItems OrderItem[]
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  url       String
+  sortOrder Int      @default(0)
+  deleted   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model Promotion {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  type      String
+  rules     Json
+  activeFrom DateTime?
+  activeTo   DateTime?
+  deleted   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id        String   @id @default(uuid())
+  status    String
+  paymentStatus String
+  totals    Json
+  shippingAddress Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+
+  items     OrderItem[]
+  events    OrderEvent[]
+  payment   Payment?
+  shipment  Shipment?
+}
+
+model OrderEvent {
+  id        String   @id @default(uuid())
+  status    String
+  note      String   @default("")
+  actor     String   @default("SYSTEM")
+  createdAt DateTime @default(now())
+
+  orderId String
+  order   Order @relation(fields: [orderId], references: [id])
+}
+
+model OrderItem {
+  id       String @id @default(uuid())
+  qty      Int
+  unitPriceSnapshot Int
+  discountSnapshot  Int @default(0)
+
+  orderId  String
+  order    Order @relation(fields: [orderId], references: [id])
+
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id])
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  provider  String
+  status    String
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderId String @unique
+  order   Order @relation(fields: [orderId], references: [id])
+}
+
+model Shipment {
+  id        String   @id @default(uuid())
+  status    String
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderId String @unique
+  order   Order @relation(fields: [orderId], references: [id])
+
+  events ShipmentEvent[]
+}
+
+model ShipmentEvent {
+  id        String   @id @default(uuid())
+  status    String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id])
+}
+
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  clientOpId  String
+  responseJson Json
+  createdAt   DateTime @default(now())
+
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, clientOpId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  method     String
+  path       String
+  statusCode Int
+  durationMs Int
+  ip         String?
+  userAgent  String?
+  meta       Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  userId String?
+  user   User? @relation(fields: [userId], references: [id])
+}

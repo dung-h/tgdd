@@ -1,0 +1,18 @@
+{
+  "name": "@tgdd/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"(e2e skipped in default test)\"",
+    "lint": "echo \"(e2e lint skipped)\"",
+    "build": "echo \"(e2e no build)\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "typescript": "^5.7.3"
+  }
+}
